@@ -318,6 +318,12 @@ musst nichts wieder aktivieren.
 Schalte **Halten, wenn von Hand gesetzt** aus, wenn der Timer immer gewinnen
 soll.
 
+Wird der Raum während der Wartezeit **ausgeschaltet** — am Schalter, im
+Dashboard oder jede Lampe einzeln von Hand —, endet die Wartezeit sofort. Es
+gibt nichts mehr auszuschalten, und eine Lampe, die jemand eine Minute später
+wieder einschaltet, wird nicht von einem Countdown ausgemacht, der noch zum
+vorigen Zustand gehörte.
+
 Die Karte zeigt ein Hand-Symbol, solange ein Raum so gehalten wird, und
 einen Countdown, solange der Timer läuft.
 

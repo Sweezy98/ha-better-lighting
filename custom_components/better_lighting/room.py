@@ -817,6 +817,7 @@ class RoomController:
         scene_id: str | None = None,
         *,
         light_dark: bool = True,
+        command: bool = True,
     ) -> None:
         if mode is RoomMode.SCENE and scene_id not in self.scenes:
             _LOGGER.warning(
@@ -833,6 +834,10 @@ class RoomController:
             # bulb turned off by hand -- the automation has its lights back.
             self._held_by_hand = False
             self._set_by_mode = False
+            # And the wait for it to empty is over: there is nothing left for
+            # it to switch off, and a countdown on a dark room reads as though
+            # something were still about to happen.
+            self._end_waits()
         # A room-wide command is the most recent deliberate thing anybody has
         # said, so the zones driven by their own switch or their own trigger
         # rejoin it. Zones detached by occupancy are not touched: that is a
@@ -886,6 +891,9 @@ class RoomController:
         )
 
         if mode is RoomMode.OFF:
+            if not command:
+                # Already dark: only our idea of the room had to follow.
+                return
             # Through the light entity, so it captures which members were on
             # before the room went dark.
             if self.light is not None:
@@ -915,6 +923,40 @@ class RoomController:
 
         await self.async_render(Trigger.ACTIVATE)
         await self._async_start_scene_effect()
+
+    @callback
+    def _end_waits(self) -> None:
+        """Cancel every wait for this room or its zones to empty."""
+        cancelled = False
+        if self.presence is not None:
+            cancelled = self.presence.async_cancel_wait()
+        for watch in self._zone_watches:
+            cancelled = watch.async_cancel_wait() or cancelled
+        if cancelled:
+            self._note("wait_cancelled")
+
+    @callback
+    def async_went_dark(self) -> None:
+        """The room was switched off through its own light entity.
+
+        The dashboard, a voice assistant, an automation: whoever it was, the
+        lights are already off, so nothing is commanded -- only the room's own
+        idea of itself follows, as it does for a switch press landing on off.
+        A room a film set and left dark stays set for the film.
+        """
+        if self.mode is RoomMode.OFF:
+            return
+        if self._set_by_mode and self.mode is RoomMode.SCENE:
+            self._end_waits()
+            self.async_notify()
+            return
+
+        async def _follow() -> None:
+            async with self._serialised():
+                if self.mode is not RoomMode.OFF and not self._any_member_on():
+                    await self._async_set_mode(RoomMode.OFF, command=False)
+
+        self.hass.async_create_task(_follow())
 
     def _turn_on_targets(self) -> list[str]:
         """Which lights a room coming back from dark should light.

@@ -195,6 +195,7 @@
   "act_window_closed": "Window closed",
   "act_mode_rule": "Mode rule applied",
   "act_room_off": "Room switched off",
+  "act_wait_cancelled": "Wait cancelled, the room is off",
   "act_set_not_lit": "Set without switching anything on",
   "act_mode_switched_off": "Mode is switched off; noted only",
   "act_deferred": "Deferred action",

@@ -207,6 +207,19 @@ class RoomPresence:
         if self._occupied and not self._latch.held:
             self._occupied = False
 
+    @callback
+    def async_cancel_wait(self) -> bool:
+        """Stop the wait for the room to empty, without acting on it.
+
+        For a room that went dark before the wait ran out: there is nothing
+        left for it to switch off. True if a wait was running.
+        """
+        if self.clear_at is None and self._clear_timer is None:
+            return False
+        self._cancel_timer()
+        _LOGGER.debug("%s: wait cancelled", self.room.name)
+        return True
+
     @property
     def occupied(self) -> bool | None:
         """True, False, or None when this room has no sensor at all."""
@@ -424,6 +437,14 @@ class ZoneOccupancy:
         self._latch.release(predicate)
         if self._occupied and not self._latch.held:
             self._occupied = False
+
+    @callback
+    def async_cancel_wait(self) -> bool:
+        """Stop this zone's wait without acting on it. See the room's."""
+        if self.clear_at is None and self._clear_timer is None:
+            return False
+        self._cancel_timer()
+        return True
 
     @callback
     def async_shutdown(self) -> None:

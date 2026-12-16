@@ -633,3 +633,5 @@ class RoomLight(GroupEntity, LightEntity, RestoreEntity):
         if (transition := kwargs.get(ATTR_TRANSITION)) is not None:
             data[ATTR_TRANSITION] = transition
         await self._async_call_members(SERVICE_TURN_OFF, data, list(self._entity_ids))
+        if self.controller is not None:
+            self.controller.async_went_dark()

@@ -226,6 +226,8 @@ garage has a door, a porch may have both — so they are **ORed**:
   through the wait — the clock stops. The lights stay on until they are turned
   off by hand, and then the automation has them back. Turn *Hold when set by
   hand* off if you would rather the timer always won.
+- **If the room is switched off during the wait** — at the switch, from the
+  dashboard, or every bulb by hand — the wait ends at once.
 
 "Active" needs no configuring for the usual sensors: `on`, `open`, `home`,
 `detected`, and a media player that is `playing` or `paused` all count, so a

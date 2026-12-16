@@ -119,6 +119,7 @@ const ACTIVITY = {
   window_closed: { title: "act_window_closed", icon: "mdi:window-closed-variant" },
   mode_rule: { title: "act_mode_rule", icon: "mdi:movie-open-cog" },
   room_off: { title: "act_room_off", icon: "mdi:lightbulb-off" },
+  wait_cancelled: { title: "act_wait_cancelled", icon: "mdi:timer-off-outline" },
 };
 
 // The things that set work going, as the log names them.

@@ -299,6 +299,11 @@ never have to re-enable anything.
 
 Turn off **Hold when set by hand** if you would rather the timer always won.
 
+Switching the room **off** during the wait — at the switch, from the
+dashboard, or every bulb by hand — ends the wait there and then. There is
+nothing left for it to switch off, and a lamp somebody lights again a minute
+later is not put out by a countdown that belonged to the room before.
+
 The card shows a hand badge while a room is being held this way, and a
 countdown while the timer is running.
 

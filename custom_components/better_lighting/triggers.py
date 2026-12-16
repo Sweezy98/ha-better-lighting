@@ -17,6 +17,13 @@ mode is off; the sensor under the bed may light only the path to the door.
 A trigger that was allowed when it went active stays counted until it goes
 quiet again, so a lux rule cannot switch off the light that made it bright.
 
+Some sensors say something only in the moment they change. A bedroom door
+that is left open says nothing about whether anybody is in there; the door
+*opening* does. Such a trigger is **momentary**: going active is somebody
+arriving, and staying active holds nothing. It lights the room and starts the
+room's wait at once, and whatever else is in the room -- the presence sensor,
+the motion sensor -- either takes over before the wait runs out or does not.
+
 Pure: imports nothing from ``homeassistant``.
 """
 
@@ -33,6 +40,7 @@ __all__ = [
     "any_active",
     "counted",
     "is_active",
+    "pulsed",
 ]
 
 # What counts as active when a trigger does not say. Covers the domains
@@ -62,6 +70,8 @@ class SensorTrigger:
     ignore_at_night_with_guests: bool = False
     # The scene this sensor lights, instead of whatever the room would.
     scene_id: str | None = None
+    # Only the change to active counts: a door opening, not a door left open.
+    momentary: bool = False
 
     def counts(self, state: str | None) -> bool:
         if state in UNREADABLE:
@@ -95,12 +105,43 @@ def counted(
     A trigger counts while it is active, provided it was allowed to count when
     it went active. Asked once and then held: a lux rule re-read while the
     light it switched on is shining would put that light straight back out.
+
+    A momentary trigger never holds anything, so it is never here: see
+    :func:`pulsed` for the moment it does count.
     """
     held = set(previous)
     return tuple(
         trigger
         for trigger in triggers
-        if is_active(trigger, states) and (trigger in held or may_count(trigger))
+        if not trigger.momentary
+        and is_active(trigger, states)
+        and (trigger in held or may_count(trigger))
+    )
+
+
+def pulsed(
+    triggers: Sequence[SensorTrigger],
+    before: Mapping[str, str | None],
+    states: Mapping[str, str | None],
+    may_count: Callable[[SensorTrigger], bool],
+) -> tuple[SensorTrigger, ...]:
+    """The momentary triggers that have just gone active, in their own order.
+
+    Only a change seen happening counts: from a state that could be read and
+    was not active, to one that is. A door already open when Home Assistant
+    starts, or one that comes back from unavailable reporting "open", is not
+    somebody walking through it -- that is a device telling us what it was
+    already doing.
+    """
+    return tuple(
+        trigger
+        for trigger in triggers
+        if trigger.momentary
+        and trigger.entity_id in before
+        and before[trigger.entity_id] not in UNREADABLE
+        and not trigger.counts(before[trigger.entity_id])
+        and is_active(trigger, states)
+        and may_count(trigger)
     )
 
 

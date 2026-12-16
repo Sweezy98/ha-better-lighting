@@ -8,6 +8,7 @@ from custom_components.better_lighting.triggers import (
     any_active,
     counted,
     is_active,
+    pulsed,
 )
 
 MOTION = SensorTrigger("binary_sensor.motion")
@@ -120,3 +121,47 @@ class TestWhichTriggersCount:
     def test_going_quiet_lets_go(self) -> None:
         states = {"binary_sensor.motion": "off"}
         assert counted([MOTION], states, (MOTION,), lambda _t: True) == ()
+
+
+class TestAMomentaryTrigger:
+    """A door that may be left open: only its opening means anything."""
+
+    BEDROOM_DOOR = SensorTrigger("binary_sensor.bedroom_door", momentary=True)
+    BED = SensorTrigger("binary_sensor.bed_presence")
+
+    def _pulsed(self, before, now, may_count=lambda _t: True):
+        return pulsed((self.BEDROOM_DOOR, self.BED), before, now, may_count)
+
+    def test_opening_it_is_a_pulse(self) -> None:
+        door = self.BEDROOM_DOOR.entity_id
+        assert self._pulsed({door: "off"}, {door: "on"}) == (self.BEDROOM_DOOR,)
+
+    def test_standing_open_is_not(self) -> None:
+        door = self.BEDROOM_DOOR.entity_id
+        assert self._pulsed({door: "on"}, {door: "on"}) == ()
+
+    def test_closing_it_is_not(self) -> None:
+        door = self.BEDROOM_DOOR.entity_id
+        assert self._pulsed({door: "on"}, {door: "off"}) == ()
+
+    def test_a_door_seen_for_the_first_time_open_is_not(self) -> None:
+        """Open at start-up: that is history, not somebody walking through."""
+        door = self.BEDROOM_DOOR.entity_id
+        assert self._pulsed({}, {door: "on"}) == ()
+
+    def test_a_door_coming_back_from_unavailable_is_not(self) -> None:
+        door = self.BEDROOM_DOOR.entity_id
+        assert self._pulsed({door: "unavailable"}, {door: "on"}) == ()
+
+    def test_its_rules_still_have_their_say(self) -> None:
+        door = self.BEDROOM_DOOR.entity_id
+        assert self._pulsed({door: "off"}, {door: "on"}, lambda _t: False) == ()
+
+    def test_it_never_holds_the_room(self) -> None:
+        door = self.BEDROOM_DOOR.entity_id
+        now = {door: "on", self.BED.entity_id: "off"}
+        assert counted((self.BEDROOM_DOOR, self.BED), now, (), lambda _t: True) == ()
+
+    def test_a_held_trigger_is_never_a_pulse(self) -> None:
+        bed = self.BED.entity_id
+        assert self._pulsed({bed: "off"}, {bed: "on"}) == ()

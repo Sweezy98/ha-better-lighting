@@ -5,7 +5,10 @@ from __future__ import annotations
 import datetime as dt
 
 from homeassistant.core import Context, HomeAssistant
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant_custom_component.common import (
+    MockUser,
+    async_fire_time_changed,
+)
 
 from tests.conftest import (
     MemberLight,
@@ -113,7 +116,7 @@ class TestPresenceTurnsLightsOn:
         assert hass.states.get(SELECT).state == "Cosy"
 
     async def test_leaving_does_not_undo_a_manual_change(
-        self, hass: HomeAssistant
+        self, hass: HomeAssistant, hass_admin_user: MockUser
     ) -> None:
         """Switching off behind somebody who set the room by hand is rude."""
         await build(hass)
@@ -123,7 +126,7 @@ class TestPresenceTurnsLightsOn:
             "turn_on",
             {"entity_id": "light.one", "brightness": 4},
             blocking=True,
-            context=Context(),
+            context=Context(user_id=hass_admin_user.id),
         )
         await hass.async_block_till_done()
 

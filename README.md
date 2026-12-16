@@ -232,8 +232,13 @@ garage has a door, a porch may have both — so they are **ORed**:
 binary sensor, a cover, a device tracker and a TV are each a trigger as they are.
 Name a state outright for anything that reports something else.
 
-Each trigger folds open to three settings of its own:
+Each trigger folds open to settings of its own:
 
+- **Only when it turns active** — for a door that may be left open, the
+  bedroom's say: opening it lights the room and starts the wait at once, and
+  standing open holds nothing. The presence or motion sensors in the room keep
+  it lit if somebody stayed. Leave it off for the front door, whose being open
+  is reason enough.
 - **Ignore while night mode is on** — the presence sensor over the bed stops
   lighting the bedroom at night, and stops holding it lit.
 - **Ignore at night while guests are staying** — the same, for the living room, but only while

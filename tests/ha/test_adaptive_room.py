@@ -258,6 +258,8 @@ class TestTick:
         await setup_members(hass, [MemberLight("One"), MemberLight("Two")])
         await setup_hub(hass, hub_entry())
         await _turn_on_room(hass)
+        # Past the fade that lit it: a light still on its way is not a person.
+        freezer.tick(dt.timedelta(seconds=10))
 
         await hass.services.async_call(
             "light",

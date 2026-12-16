@@ -915,6 +915,7 @@ CONF_TRIGGER_ACTIVE_STATE = "active_state"
 CONF_TRIGGER_IGNORE_AT_NIGHT = "ignore_at_night"
 CONF_TRIGGER_IGNORE_WITH_GUESTS = "ignore_at_night_with_guests"
 CONF_TRIGGER_SCENE = "trigger_scene_id"
+CONF_TRIGGER_MOMENTARY = "momentary"
 CONF_RULES = "rules"
 CONF_CONDITION_ID = "condition_id"
 CONF_CONDITION_KIND = "check"
@@ -971,6 +972,9 @@ TRIGGER_SPECS: tuple[FieldSpec, ...] = (
             )
         ),
     ),
+    # A door that may be left open: its opening is somebody arriving, its being
+    # open is nothing at all. The presence sensors in the room do the rest.
+    FieldSpec(CONF_TRIGGER_MOMENTARY, False, _boolean()),
     # Per sensor rather than per room: the presence sensor over the bed stands
     # aside at night while the one under it still lights the way out.
     FieldSpec(CONF_TRIGGER_IGNORE_AT_NIGHT, False, _boolean()),

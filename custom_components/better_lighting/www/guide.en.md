@@ -263,6 +263,15 @@ a state outright for anything that reports something else.
 
 Every trigger is a fold of its own. Open it and, besides the sensor:
 
+- **Only when it turns active.** For a door that may stand open with nobody
+  behind it — the bedroom's, say. Opening it lights the room as any trigger
+  would and **starts the wait at once**; standing open holds nothing. If the
+  presence or motion sensor in the room sees somebody before the wait runs
+  out, that sensor holds the room from there; if not, the lights go off as
+  for any empty room. A door already open when Home Assistant starts, or one
+  that comes back from unavailable reporting open, is not somebody walking
+  through it and lights nothing. Leave it off for the front door, whose
+  being open is reason enough to keep the hallway lit.
 - **Ignore while night mode is on.** The presence sensor over the bed stops
   lighting the bedroom at night — and stops keeping it lit, so it cannot hold
   the room on until morning.

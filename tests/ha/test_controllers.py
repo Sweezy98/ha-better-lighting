@@ -7,7 +7,10 @@ import datetime as dt
 from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant_custom_component.common import (
+    MockUser,
+    async_fire_time_changed,
+)
 
 from custom_components.better_lighting.const import DOMAIN, SubentryType
 from custom_components.better_lighting.render import RoomMode
@@ -757,7 +760,7 @@ class TestManualOverride:
         return entry.runtime_data.controllers[next(iter(entry.runtime_data.rooms))]
 
     async def test_a_foreign_change_marks_the_light_manual(
-        self, hass: HomeAssistant
+        self, hass: HomeAssistant, hass_admin_user: MockUser
     ) -> None:
         controller = await self._setup(hass)
         assert not controller.manual
@@ -769,7 +772,7 @@ class TestManualOverride:
             "turn_on",
             {"entity_id": "light.one", "brightness": 4},
             blocking=True,
-            context=Context(),
+            context=Context(user_id=hass_admin_user.id),
         )
         await hass.async_block_till_done()
 
@@ -791,28 +794,32 @@ class TestManualOverride:
 
         assert "light.one" not in controller.manual
 
-    async def test_manual_is_per_light(self, hass: HomeAssistant) -> None:
+    async def test_manual_is_per_light(
+        self, hass: HomeAssistant, hass_admin_user: MockUser
+    ) -> None:
         controller = await self._setup(hass)
         await hass.services.async_call(
             "light",
             "turn_on",
             {"entity_id": "light.one", "brightness": 4},
             blocking=True,
-            context=Context(),
+            context=Context(user_id=hass_admin_user.id),
         )
         await hass.async_block_till_done()
 
         assert "light.one" in controller.manual
         assert "light.two" not in controller.manual
 
-    async def test_switching_a_light_off_clears_it(self, hass: HomeAssistant) -> None:
+    async def test_switching_a_light_off_clears_it(
+        self, hass: HomeAssistant, hass_admin_user: MockUser
+    ) -> None:
         controller = await self._setup(hass)
         await hass.services.async_call(
             "light",
             "turn_on",
             {"entity_id": "light.one", "brightness": 4},
             blocking=True,
-            context=Context(),
+            context=Context(user_id=hass_admin_user.id),
         )
         await hass.async_block_till_done()
         assert "light.one" in controller.manual
@@ -823,7 +830,9 @@ class TestManualOverride:
         await hass.async_block_till_done()
         assert "light.one" not in controller.manual
 
-    async def test_a_press_hands_control_back(self, hass: HomeAssistant) -> None:
+    async def test_a_press_hands_control_back(
+        self, hass: HomeAssistant, hass_admin_user: MockUser
+    ) -> None:
         """The dismiss rule: the press lands on adaptive without advancing."""
         controller = await self._setup(hass)
         await hass.services.async_call(
@@ -831,7 +840,7 @@ class TestManualOverride:
             "turn_on",
             {"entity_id": "light.one", "brightness": 4},
             blocking=True,
-            context=Context(),
+            context=Context(user_id=hass_admin_user.id),
         )
         await hass.async_block_till_done()
         assert controller.manual

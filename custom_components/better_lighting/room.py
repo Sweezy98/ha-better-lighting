@@ -19,8 +19,9 @@ import contextlib
 import datetime
 import hashlib
 import logging
+import time
 import zoneinfo
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
@@ -135,6 +136,12 @@ _TICK_PADDING = datetime.timedelta(seconds=0.5)
 MANUAL_BRIGHTNESS_DELTA = 25
 MANUAL_MIRED_DELTA = 20
 
+# How long past the end of our own fade a light may still be reporting its
+# way there. Zigbee lights report brightness and colour as they move, each
+# report a fresh state with no link back to our command -- and every one of
+# them, part of the way along a fade, is a long way from where we said to go.
+MANUAL_SETTLE_GRACE = 3.0
+
 _VALID_MEMBER_STATES = (STATE_ON, "off")
 
 # Night helpers a press can switch on itself.
@@ -246,6 +253,13 @@ class RoomController:
         # What we last told each light, so a later change can be compared
         # against our intent rather than against its own previous state.
         self._last_commanded: dict[str, dict[str, Any]] = {}
+        # Where each light was when we told it, and until when it may still be
+        # on its way: a light half way through our own fade is not a person.
+        self._fading: dict[str, tuple[float, dict[str, Any]]] = {}
+        # Lights that reported something mid-fade we let pass, and the check
+        # booked for when the fade is over: if they stopped somewhere we never
+        # sent them, somebody stopped them there.
+        self._settle_checks: dict[str, CALLBACK_TYPE] = {}
         self._manual_timers: dict[str, CALLBACK_TYPE] = {}
         # Serialises everything that mutates this room. Presses, presence, a
         # cinema mode and the interval tick all arrive independently, and two
@@ -322,6 +336,9 @@ class RoomController:
             unsubscribe()
         for cancel in self._manual_timers.values():
             cancel()
+        for cancel in self._settle_checks.values():
+            cancel()
+        self._settle_checks.clear()
         # A notification part-way through outlives a reload otherwise, and
         # comes back to a room that no longer exists.
         if self._effect_cancel is not None:
@@ -1620,34 +1637,55 @@ class RoomController:
         # what we asked for scores zero and is not mistaken for a person. The
         # window still guards the paths that have no commanded value to
         # compare against.
-
-        axes = Axis.NONE
-        brightness = new_state.attributes.get("brightness")
-        wanted_brightness = commanded.get("brightness")
-        if (
-            brightness is not None
-            and wanted_brightness is not None
-            and abs(int(brightness) - int(wanted_brightness)) > MANUAL_BRIGHTNESS_DELTA
-        ):
-            axes |= Axis.BRIGHTNESS
-
-        kelvin = new_state.attributes.get("color_temp_kelvin")
-        wanted_kelvin = commanded.get("color_temp_kelvin")
-        if kelvin and wanted_kelvin:
-            if abs(1e6 / float(kelvin) - 1e6 / float(wanted_kelvin)) > (
-                MANUAL_MIRED_DELTA
-            ):
-                axes |= Axis.COLOR
-        elif wanted_kelvin and new_state.attributes.get("color_mode") not in (
-            None,
-            "color_temp",
-        ):
-            # A scene on the bridge flipped it from white to colour. No numeric
-            # threshold sees that, but the mode change itself is conclusive.
-            axes |= Axis.COLOR
-
+        #
+        # A light reporting its own way along one of our fades is the one
+        # exception, and only for reports nobody asked for: a change made from
+        # the dashboard or by an automation carries who made it, and is judged
+        # at once.
+        context = event.context
+        deliberate = context.user_id is not None or context.parent_id is not None
+        origin = None if deliberate else self._fade_origin(entity_id)
+        axes = manual_axes(new_state.attributes, commanded, origin)
         if axes is not Axis.NONE:
             self.note_manual(entity_id, axes)
+        elif origin is not None and manual_axes(new_state.attributes, commanded):
+            self._book_settle_check(entity_id)
+
+    def _fade_origin(self, entity_id: str) -> dict[str, Any] | None:
+        """Where this light set out from, while it may still be fading there."""
+        fading = self._fading.get(entity_id)
+        if fading is None:
+            return None
+        until, origin = fading
+        if time.monotonic() > until:
+            del self._fading[entity_id]
+            return None
+        return origin
+
+    @callback
+    def _book_settle_check(self, entity_id: str) -> None:
+        """Look again once the fade is over, at where the light stopped."""
+        if entity_id in self._settle_checks or entity_id not in self._fading:
+            return
+        until, _origin = self._fading[entity_id]
+        commanded = self._last_commanded.get(entity_id)
+
+        @callback
+        def _check(_now: datetime.datetime) -> None:
+            self._settle_checks.pop(entity_id, None)
+            if commanded is not self._last_commanded.get(entity_id):
+                # Told something new since; that command has its own fade.
+                return
+            state = self.hass.states.get(entity_id)
+            if state is None or state.state != STATE_ON:
+                return
+            axes = manual_axes(state.attributes, commanded)
+            if axes is not Axis.NONE and self.hub.take_over_control:
+                self.note_manual(entity_id, axes)
+
+        self._settle_checks[entity_id] = async_call_later(
+            self.hass, max(until - time.monotonic(), 0) + 0.1, _check
+        )
 
     @callback
     def _reconcile_power(self, *, on: bool) -> None:
@@ -2033,8 +2071,27 @@ class RoomController:
             payload = {
                 key: value for key, value in data.items() if key != ATTR_ENTITY_ID
             }
+            transition = float(payload.get(ATTR_TRANSITION) or 0)
+            until = time.monotonic() + transition + MANUAL_SETTLE_GRACE
             for entity_id in entity_ids:
                 self._last_commanded[entity_id] = payload
+                if (cancel := self._settle_checks.pop(entity_id, None)) is not None:
+                    cancel()
+                state = self.hass.states.get(entity_id)
+                lit = state is not None and state.state == STATE_ON
+                self._fading[entity_id] = (
+                    until,
+                    {
+                        # A dark light fades up from nothing, whatever it
+                        # still remembers of the last time it was on.
+                        "brightness": (
+                            state.attributes.get("brightness") if lit else 0
+                        ),
+                        "color_temp_kelvin": (
+                            state.attributes.get("color_temp_kelvin") if lit else None
+                        ),
+                    },
+                )
         _LOGGER.debug("%s %s %s -> %s", self.room.name, trigger, action, data)
         await self.hass.services.async_call(
             LIGHT_DOMAIN,
@@ -2050,6 +2107,68 @@ class RoomController:
     def saturated_lights(self) -> dict[str, Saturation]:
         """Lights whose calibration is being clipped, for entity attributes."""
         return dict(self._saturation)
+
+
+def manual_axes(
+    attributes: Mapping[str, Any],
+    commanded: Mapping[str, Any],
+    origin: Mapping[str, Any] | None = None,
+) -> Axis:
+    """Which axes of a light somebody else has moved, judged against our intent.
+
+    ``origin`` is where the light was when we told it, while it may still be
+    fading from there: anything between the two is the light on its way, not
+    a hand on the dimmer. A colour temperature the light cannot reach is
+    compared with the nearest one it can, so a bulb that stops at 2700 K is
+    not taken over every time the evening asks for 2200.
+    """
+    axes = Axis.NONE
+
+    brightness = attributes.get("brightness")
+    wanted_brightness = commanded.get("brightness")
+    if brightness is not None and wanted_brightness is not None:
+        low = high = int(wanted_brightness)
+        if origin is not None and origin.get("brightness") is not None:
+            low = min(low, int(origin["brightness"]))
+            high = max(high, int(origin["brightness"]))
+        if (
+            not low - MANUAL_BRIGHTNESS_DELTA
+            <= int(brightness)
+            <= (high + MANUAL_BRIGHTNESS_DELTA)
+        ):
+            axes |= Axis.BRIGHTNESS
+
+    kelvin = attributes.get("color_temp_kelvin")
+    wanted_kelvin = commanded.get("color_temp_kelvin")
+    if wanted_kelvin:
+        wanted_kelvin = float(wanted_kelvin)
+        if (floor := attributes.get("min_color_temp_kelvin")) and wanted_kelvin < floor:
+            wanted_kelvin = float(floor)
+        if (ceiling := attributes.get("max_color_temp_kelvin")) and (
+            wanted_kelvin > ceiling
+        ):
+            wanted_kelvin = float(ceiling)
+    if kelvin and wanted_kelvin:
+        mired = 1e6 / float(kelvin)
+        low = high = 1e6 / wanted_kelvin
+        if origin is not None and origin.get("color_temp_kelvin"):
+            start = 1e6 / float(origin["color_temp_kelvin"])
+            low, high = min(low, start), max(high, start)
+        if not low - MANUAL_MIRED_DELTA <= mired <= high + MANUAL_MIRED_DELTA:
+            axes |= Axis.COLOR
+    elif (
+        wanted_kelvin
+        and origin is None
+        and "color_temp" in (attributes.get("supported_color_modes") or ("color_temp",))
+        and attributes.get("color_mode") not in (None, "color_temp")
+    ):
+        # A scene on the bridge flipped it from white to colour. No numeric
+        # threshold sees that, but the mode change itself is conclusive --
+        # once the light has had time to get there, and only for a light that
+        # can show a white at all: one that cannot is always in a colour mode.
+        axes |= Axis.COLOR
+
+    return axes
 
 
 def _summary(action: str, data: dict[str, Any]) -> dict[str, Any]:

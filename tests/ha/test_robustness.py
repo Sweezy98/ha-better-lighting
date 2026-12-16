@@ -9,6 +9,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from pytest_homeassistant_custom_component.common import MockUser
 
 from custom_components.better_lighting.const import DOMAIN
 from custom_components.better_lighting.diagnostics import (
@@ -323,7 +324,9 @@ class TestDiagnostics:
         assert mode["session_id"] is not None
         assert mode["snapshot_previously_on"]
 
-    async def test_dump_surfaces_manual_overrides(self, hass: HomeAssistant) -> None:
+    async def test_dump_surfaces_manual_overrides(
+        self, hass: HomeAssistant, hass_admin_user: MockUser
+    ) -> None:
         from homeassistant.core import Context
 
         await setup_members(hass, [MemberLight("One"), MemberLight("Two")])
@@ -338,7 +341,7 @@ class TestDiagnostics:
             "turn_on",
             {"entity_id": "light.one", "brightness": 4},
             blocking=True,
-            context=Context(),
+            context=Context(user_id=hass_admin_user.id),
         )
         await hass.async_block_till_done()
 

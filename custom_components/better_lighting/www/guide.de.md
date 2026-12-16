@@ -278,6 +278,16 @@ meldet, gibst du den Zustand ausdrücklich an.
 Jeder Auslöser ist ein eigenes Akkordeon. Aufgeklappt gibt es neben dem
 Sensor:
 
+- **Nur beim Aktivwerden.** Für eine Tür, die offen stehen darf, ohne dass
+  jemand dahinter ist — die Schlafzimmertür etwa. Das Öffnen schaltet den Raum
+  ein wie jeder Auslöser und **startet sofort die Wartezeit**; das
+  Offenstehen hält nichts an. Sieht der Präsenz- oder Bewegungsmelder im Raum
+  vor Ablauf der Wartezeit jemanden, hält ab da dieser Sensor den Raum; wenn
+  nicht, geht das Licht aus wie in jedem leeren Raum. Eine Tür, die beim
+  Start von Home Assistant schon offen ist oder nach „nicht verfügbar“ als
+  offen zurückkommt, ist niemand, der hindurchgeht, und schaltet nichts. Für
+  die Wohnungstür ausgeschaltet lassen: Dass sie offen steht, ist Grund
+  genug, den Flur hell zu halten.
 - **Im Nachtmodus ignorieren.** Der Präsenzsensor über dem Bett schaltet das
   Schlafzimmer nachts nicht mehr ein — und hält es auch nicht mehr an, kann
   den Raum also nicht bis zum Morgen beleuchten.

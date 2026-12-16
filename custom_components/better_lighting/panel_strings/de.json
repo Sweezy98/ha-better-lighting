@@ -166,6 +166,7 @@
   "room_rules_hint": "Regeln für den ganzen Raum: Alle müssen zutreffen, bevor ein Auslöser schalten darf. Jeder Auslöser kann eigene Regeln ergänzen.",
   "trigger_rules": "Regeln für diesen Auslöser",
   "trigger_rules_hint": "Geprüft, wenn dieser Sensor aktiv wird, zusätzlich zu den Regeln des Raums. Etwa der Flursensor, der das Wohnzimmer nur einschaltet, solange der Nachtmodus aus ist.",
+  "momentary_note": "nur beim Aktivwerden",
   "ignored_at_night": "nachts ignoriert",
   "ignored_with_guests": "nachts bei Gästen ignoriert",
   "new_trigger": "Neuer Auslöser",

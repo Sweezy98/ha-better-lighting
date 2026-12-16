@@ -192,6 +192,7 @@
           "light_on_trigger": "Diese Zone beleuchten, solange der Sensor aktiv ist",
           "trigger_entity": "Sensor",
           "active_state": "Gilt als aktiv bei",
+          "momentary": "Nur beim Aktivwerden",
           "ignore_at_night": "Im Nachtmodus ignorieren",
           "ignore_at_night_with_guests": "Nachts ignorieren, wenn Gäste übernachten",
           "trigger_scene_id": "Szene dieses Sensors"
@@ -206,6 +207,7 @@
           "light_on_trigger": "Solange der Sensor oben an ist, bleibt dieses Licht an. Geht er aus, wird nach der Verzögerung oben ausgeschaltet; ein neues Signal währenddessen startet die Wartezeit neu.",
           "trigger_entity": "Ein Bewegungsmelder, eine Tür, ein Rollladen, ein Anwesenheitsschalter, ein Mediaplayer — alles, was sagt, dass hier etwas passiert.",
           "active_state": "Leer lassen für die üblichen Werte: on, open, home, detected oder ein Player, der spielt oder pausiert. Einen Zustand angeben, wenn der Sensor etwas anderes meldet.",
+          "momentary": "Für eine Tür, die offen bleiben darf: Das Öffnen schaltet das Licht ein und startet sofort die Wartezeit, das Offenstehen hält nichts an. Ob jemand geblieben ist, entscheiden die Präsenz- oder Bewegungsmelder des Raums.",
           "ignore_at_night": "Für den Präsenzsensor über dem Bett: Er schaltet nachts kein Licht mehr, während ein anderer Sensor — etwa einer unter dem Bett — es weiterhin kann.",
           "trigger_scene_id": "Leer lassen für das, was die Präsenzeinstellungen des Raums sagen. Gesetzt, schaltet dieser Sensor stattdessen diese Szene — den Weg zur Tür, vom Sensor unter dem Bett.",
           "ignore_at_night_with_guests": "Für das Wohnzimmer in den Nächten, in denen jemand auf dem Sofa schläft: wie der Sensor im Schlafzimmer, aber nur, solange der Gäste-Helfer an ist."
@@ -978,6 +980,7 @@
           "data": {
             "trigger_entity": "Sensor",
             "active_state": "Gilt als aktiv bei",
+            "momentary": "Nur beim Aktivwerden",
             "ignore_at_night": "Im Nachtmodus ignorieren",
             "ignore_at_night_with_guests": "Nachts ignorieren, wenn Gäste übernachten",
             "trigger_scene_id": "Szene dieses Sensors"
@@ -985,6 +988,7 @@
           "data_description": {
             "trigger_entity": "Ein Bewegungsmelder, eine Tür, ein Rollladen, ein Anwesenheitsschalter, ein Mediaplayer — alles, was sagt, dass hier etwas passiert.",
             "active_state": "Leer lassen für die üblichen Werte: on, open, home, detected oder ein Player, der spielt oder pausiert. Einen Zustand angeben, wenn der Sensor etwas anderes meldet.",
+            "momentary": "Für eine Tür, die offen bleiben darf: Das Öffnen schaltet das Licht ein und startet sofort die Wartezeit, das Offenstehen hält nichts an. Ob jemand geblieben ist, entscheiden die Präsenz- oder Bewegungsmelder des Raums.",
             "ignore_at_night": "Für den Präsenzsensor über dem Bett: Er schaltet nachts kein Licht mehr, während ein anderer Sensor — etwa einer unter dem Bett — es weiterhin kann.",
             "trigger_scene_id": "Leer lassen für das, was die Präsenzeinstellungen des Raums sagen. Gesetzt, schaltet dieser Sensor stattdessen diese Szene — den Weg zur Tür, vom Sensor unter dem Bett.",
             "ignore_at_night_with_guests": "Für das Wohnzimmer in den Nächten, in denen jemand auf dem Sofa schläft: wie der Sensor im Schlafzimmer, aber nur, solange der Gäste-Helfer an ist."
@@ -996,6 +1000,7 @@
           "data": {
             "trigger_entity": "Sensor",
             "active_state": "Gilt als aktiv bei",
+            "momentary": "Nur beim Aktivwerden",
             "ignore_at_night": "Im Nachtmodus ignorieren",
             "ignore_at_night_with_guests": "Nachts ignorieren, wenn Gäste übernachten",
             "trigger_scene_id": "Szene dieses Sensors"
@@ -1003,6 +1008,7 @@
           "data_description": {
             "trigger_entity": "Ein Bewegungsmelder, eine Tür, ein Rollladen, ein Anwesenheitsschalter, ein Mediaplayer — alles, was sagt, dass hier etwas passiert.",
             "active_state": "Leer lassen für die üblichen Werte: on, open, home, detected oder ein Player, der spielt oder pausiert. Einen Zustand angeben, wenn der Sensor etwas anderes meldet.",
+            "momentary": "Für eine Tür, die offen bleiben darf: Das Öffnen schaltet das Licht ein und startet sofort die Wartezeit, das Offenstehen hält nichts an. Ob jemand geblieben ist, entscheiden die Präsenz- oder Bewegungsmelder des Raums.",
             "ignore_at_night": "Für den Präsenzsensor über dem Bett: Er schaltet nachts kein Licht mehr, während ein anderer Sensor — etwa einer unter dem Bett — es weiterhin kann.",
             "trigger_scene_id": "Leer lassen für das, was die Präsenzeinstellungen des Raums sagen. Gesetzt, schaltet dieser Sensor stattdessen diese Szene — den Weg zur Tür, vom Sensor unter dem Bett.",
             "ignore_at_night_with_guests": "Für das Wohnzimmer in den Nächten, in denen jemand auf dem Sofa schläft: wie der Sensor im Schlafzimmer, aber nur, solange der Gäste-Helfer an ist."

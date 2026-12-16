@@ -17,6 +17,10 @@ already-dark one -- and only tracking the presence sensor would miss it.
 Occupancy here counts only the triggers allowed to count: one standing aside
 at night, or held back by its own rules, is not somebody in the room as far
 as the lights are concerned.
+
+A momentary trigger -- a door -- is somebody arriving and nothing more. It
+lights the room and starts the wait in the same breath, so the room stays lit
+only if something else in it notices that whoever came through has stayed.
 """
 
 from __future__ import annotations
@@ -44,7 +48,7 @@ from homeassistant.helpers.event import async_call_later, async_track_state_chan
 from homeassistant.util import dt as dt_util
 
 from .const import CoverCondition
-from .triggers import UNREADABLE, SensorTrigger, active_entities, counted
+from .triggers import UNREADABLE, SensorTrigger, active_entities, counted, pulsed
 from .zones import Zone
 
 if TYPE_CHECKING:
@@ -79,6 +83,11 @@ class TriggerLatch:
         self.triggers = triggers
         self.may_count = may_count
         self.held: tuple[SensorTrigger, ...] = ()
+        # The momentary triggers the last update saw go active.
+        self.pulses: tuple[SensorTrigger, ...] = ()
+        # What every sensor said last time, readable or not: a momentary
+        # trigger counts only a change it saw happen.
+        self._before: dict[str, str | None] = {}
 
     @property
     def entities(self) -> list[str]:
@@ -97,10 +106,15 @@ class TriggerLatch:
             )
             for entity_id in self.entities
         }
+        before, self._before = self._before, states
         if all(value in UNREADABLE for value in states.values()):
+            self.pulses = ()
             return None
         now = counted(self.triggers, states, self.held, self.may_count)
-        started = tuple(trigger for trigger in now if trigger not in self.held)
+        self.pulses = pulsed(self.triggers, before, states, self.may_count)
+        started = (
+            tuple(trigger for trigger in now if trigger not in self.held) + self.pulses
+        )
         self.held = now
         return started
 
@@ -251,6 +265,9 @@ class RoomPresence:
         if started is None:
             return
         occupied = bool(self._latch.held)
+        if (pulses := self._latch.pulses) and not occupied:
+            self._pulse(pulses[0])
+            return
         if occupied == self._occupied:
             return
         self._occupied = occupied
@@ -262,6 +279,24 @@ class RoomPresence:
                 self._on_occupied(started[0] if started else None)
             return
 
+        self._arm_clear_timer()
+
+    @callback
+    def _pulse(self, trigger: SensorTrigger) -> None:
+        """Somebody came through the door, and the door can say no more.
+
+        Lit as for any arrival, then straight into the wait: from here on the
+        room is held only by a trigger that holds, and a fresh pulse during
+        the wait starts it again just as a fresh movement would.
+        """
+        self._cancel_timer()
+        self._occupied = True
+        _LOGGER.debug(
+            "%s: %s went active (momentary)", self.room.name, trigger.entity_id
+        )
+        if self._on_occupied is not None:
+            self._on_occupied(trigger)
+        self._occupied = False
         self._arm_clear_timer()
 
     @callback
@@ -410,6 +445,17 @@ class ZoneOccupancy:
         if started is None:
             return
         occupied = bool(self._latch.held)
+        if (pulses := self._latch.pulses) and not occupied:
+            # The door again: lit, and waiting from the same moment.
+            self._cancel_timer()
+            self._occupied = True
+            _LOGGER.debug(
+                "%s: %s went active (momentary)", self.zone.name, pulses[0].entity_id
+            )
+            self._on_occupied(pulses[0])
+            self._occupied = False
+            self._arm_clear_timer()
+            return
         if occupied == self._occupied:
             return
         self._occupied = occupied

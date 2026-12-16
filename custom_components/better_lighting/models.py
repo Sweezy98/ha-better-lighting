@@ -202,6 +202,7 @@ from .const import (
     CONF_TRIGGER_ENTITY,
     CONF_TRIGGER_IGNORE_AT_NIGHT,
     CONF_TRIGGER_IGNORE_WITH_GUESTS,
+    CONF_TRIGGER_MOMENTARY,
     CONF_TRIGGER_SCENE,
     CONF_TRIGGERS,
     CONF_WARM_WHITE,
@@ -1273,6 +1274,7 @@ def _triggers(raw: dict[str, Any]) -> tuple[SensorTrigger, ...]:
                 entry.get(CONF_TRIGGER_IGNORE_WITH_GUESTS, False)
             ),
             scene_id=str(entry.get(CONF_TRIGGER_SCENE) or "") or None,
+            momentary=bool(entry.get(CONF_TRIGGER_MOMENTARY, False)),
         )
         for entry in (raw.get(CONF_TRIGGERS) or ())
         if entry.get(CONF_TRIGGER_ENTITY)

@@ -5230,6 +5230,7 @@ class BetterLightingPanel extends HTMLElement {
 
     const summary = (trigger) => {
       const notes = [];
+      if (trigger.momentary) notes.push(this._t("momentary_note"));
       if (trigger.ignore_at_night) notes.push(this._t("ignored_at_night"));
       else if (trigger.ignore_at_night_with_guests) {
         notes.push(this._t("ignored_with_guests"));

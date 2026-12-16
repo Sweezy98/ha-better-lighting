@@ -166,6 +166,7 @@
   "room_rules_hint": "Rules for the whole room: all of these have to hold before any trigger may act. Each trigger can add rules of its own.",
   "trigger_rules": "Rules for this trigger",
   "trigger_rules_hint": "Checked when this sensor goes active, on top of the room's rules. The hallway sensor that lights the living room only while night mode is off, say.",
+  "momentary_note": "only as it turns active",
   "ignored_at_night": "ignored at night",
   "ignored_with_guests": "ignored at night with guests",
   "new_trigger": "New trigger",

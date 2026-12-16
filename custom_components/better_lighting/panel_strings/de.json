@@ -196,6 +196,7 @@
   "act_mode_rule": "Modusregel angewendet",
   "act_room_off": "Raum ausgeschaltet",
   "act_wait_cancelled": "Wartezeit abgebrochen, Raum ist aus",
+  "act_light_recovered": "Lampe wieder verfügbar, angepasst",
   "act_set_not_lit": "Gesetzt, ohne etwas einzuschalten",
   "act_mode_switched_off": "Modus ist ausgeschaltet; nur vermerkt",
   "act_deferred": "Aufgeschobene Aktion",

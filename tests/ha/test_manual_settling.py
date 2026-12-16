@@ -135,3 +135,94 @@ class TestWhatALightCanDo:
             Axis.NONE
         )
         assert manual_axes(attributes, {"color_temp_kelvin": 2700}) is Axis.COLOR
+
+
+class TestALightBackFromUnavailable:
+    """Ported from Adaptive Lighting #1585: power back, the bulb is on at its
+    own default -- that is not somebody at the dimmer."""
+
+    async def test_it_is_adapted_not_taken_over(
+        self, hass: HomeAssistant, freezer: FrozenDateTimeFactory
+    ) -> None:
+        controller = await lit_room(hass)
+        await wait(hass, freezer, 30)
+        before = dict(hass.states.get("light.one").attributes)
+        hass.states.async_set("light.one", "unavailable", {})
+        await hass.async_block_till_done()
+
+        # Back at full brightness and its own white, as bulbs come back.
+        hass.states.async_set(
+            "light.one",
+            "on",
+            {**before, "brightness": 255, "color_temp_kelvin": 2700},
+        )
+        await hass.async_block_till_done()
+
+        assert "light.one" not in controller.manual
+
+    async def test_a_light_somebody_took_over_keeps_it(
+        self, hass: HomeAssistant, freezer: FrozenDateTimeFactory
+    ) -> None:
+        controller = await lit_room(hass)
+        await wait(hass, freezer, 30)
+        target = hass.states.get("light.one").attributes["brightness"]
+        await report(hass, target // 3)
+        assert "light.one" in controller.manual
+        state = dict(hass.states.get("light.one").attributes)
+
+        hass.states.async_set("light.one", "unavailable", {})
+        await hass.async_block_till_done()
+        hass.states.async_set("light.one", "on", state)
+        await hass.async_block_till_done()
+
+        assert "light.one" in controller.manual
+
+
+class TestAColourCommandWithNoEffect:
+    """Ported from Adaptive Lighting #1672: a light still showing the colour it
+    had before our command ignored it; nobody changed anything."""
+
+    async def test_it_is_not_taken_over(
+        self, hass: HomeAssistant, freezer: FrozenDateTimeFactory
+    ) -> None:
+        controller = await lit_room(hass)
+        await wait(hass, freezer, 30)
+        before = dict(hass.states.get("light.one").attributes)
+        controller._last_commanded["light.one"] = {
+            "brightness": before["brightness"],
+            "color_temp_kelvin": 6000,
+        }
+        controller._colour_before["light.one"] = (
+            before.get("color_mode"),
+            before.get("color_temp_kelvin"),
+            before.get("xy_color"),
+            before.get("hs_color"),
+        )
+
+        # It reports again, colour untouched.
+        hass.states.async_set("light.one", "on", {**before, "brightness": 200})
+        await hass.async_block_till_done()
+
+        assert controller.manual.get("light.one", Axis.NONE) & Axis.COLOR == 0
+
+    async def test_a_colour_that_did_move_is_still_noticed(
+        self, hass: HomeAssistant, freezer: FrozenDateTimeFactory
+    ) -> None:
+        controller = await lit_room(hass)
+        await wait(hass, freezer, 30)
+        before = dict(hass.states.get("light.one").attributes)
+        controller._last_commanded["light.one"] = {
+            "brightness": before["brightness"],
+            "color_temp_kelvin": 6000,
+        }
+        controller._colour_before["light.one"] = (
+            before.get("color_mode"),
+            before.get("color_temp_kelvin"),
+            before.get("xy_color"),
+            before.get("hs_color"),
+        )
+
+        hass.states.async_set("light.one", "on", {**before, "color_temp_kelvin": 2200})
+        await hass.async_block_till_done()
+
+        assert controller.manual.get("light.one") == Axis.COLOR

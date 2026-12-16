@@ -231,15 +231,20 @@ class SunEvents:
                 astral.sun.midnight(self.observer, day),
             )
 
-        # With the day artificially shifted, place noon midway through it and
-        # midnight twelve hours away, so the parabola stays symmetric.
-        middle = abs(sunset - sunrise) / 2
+        # With the day artificially shifted, place noon midway through the
+        # day and midnight midway through the night that follows it. Twelve
+        # hours from noon, the way it used to be found, picked the direction
+        # by the clock -- and when noon fell either side of 12:00 it put
+        # midnight in the wrong night, so the evening had no midnight at all
+        # (Adaptive Lighting #1599).
         if sunset > sunrise:
-            noon = sunrise + middle
-            midnight = noon + timedelta(hours=12) * (1 if noon.hour < 12 else -1)
+            noon = sunrise + (sunset - sunrise) / 2
+            next_sunrise = self.sunrise(day + timedelta(days=1))
+            midnight = sunset + (next_sunrise - sunset) / 2
         else:
-            midnight = sunset + middle
-            noon = midnight + timedelta(hours=12) * (1 if midnight.hour < 12 else -1)
+            midnight = sunset + (sunrise - sunset) / 2
+            next_sunset = self.sunset(day + timedelta(days=1))
+            noon = sunrise + (next_sunset - sunrise) / 2
         return noon, midnight
 
     def sun_events(self, dt: datetime.datetime) -> list[tuple[SunEvent, float]]:
@@ -364,6 +369,13 @@ class AdaptiveConfig:
             event, ts = self.sun.closest_event(dt)
             dark = self.time_dark.total_seconds()
             light = self.time_light.total_seconds()
+            if dark + light <= 0:
+                # No ramp at all: nothing to fade over, so the brightness
+                # steps at sunrise and sunset instead of dividing by zero
+                # (Adaptive Lighting #1640).
+                after = dt.timestamp() >= ts
+                bright = after if event is SunEvent.SUNRISE else not after
+                return self.max_brightness_pct if bright else self.min_brightness_pct
             if event is SunEvent.SUNRISE:
                 x1, x2, y1, y2 = -dark, +light, 0.05, 0.95
             else:

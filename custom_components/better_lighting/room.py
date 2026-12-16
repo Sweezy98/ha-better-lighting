@@ -47,6 +47,7 @@ from homeassistant.core import (
     Event,
     EventStateChangedData,
     HomeAssistant,
+    State,
     callback,
     split_entity_id,
 )
@@ -260,6 +261,10 @@ class RoomController:
         # booked for when the fade is over: if they stopped somewhere we never
         # sent them, somebody stopped them there.
         self._settle_checks: dict[str, CALLBACK_TYPE] = {}
+        # The colour each light reported before we last sent it one, kept
+        # until it reports a different one. A light still showing exactly
+        # that colour has ignored the command, not been changed by a person.
+        self._colour_before: dict[str, tuple[Any, ...]] = {}
         self._manual_timers: dict[str, CALLBACK_TYPE] = {}
         # Serialises everything that mutates this room. Presses, presence, a
         # cinema mode and the interval tick all arrive independently, and two
@@ -1642,6 +1647,7 @@ class RoomController:
         new_state = event.data["new_state"]
         ours = self.contexts.is_ours(event.context)
         if new_state is None or new_state.state != STATE_ON:
+            self._colour_before.pop(entity_id, None)
             if new_state is not None and new_state.state == "off":
                 # Switching a light off is the universal reset.
                 self.clear_manual(entity_id)
@@ -1652,6 +1658,18 @@ class RoomController:
             return
         old_state = event.data.get("old_state")
         self._reconcile_power(on=True)
+        if old_state is None or old_state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            # Back from unavailable, already on: the power came back, a wall
+            # switch was flipped, the radio reconnected. Whatever it shows is
+            # its own power-on default, not a person's choice, so it is
+            # brought back to the room now rather than read as taken over and
+            # left until the manual reset (Adaptive Lighting #1585). A light
+            # somebody had already taken over keeps what they took.
+            self._note("light_recovered", light=entity_id)
+            self.hass.async_create_task(
+                self.async_render(Trigger.TURN_ON, entity_ids=[entity_id])
+            )
+            return
         if (
             self.mode is RoomMode.SCENE
             and old_state is not None
@@ -1687,11 +1705,30 @@ class RoomController:
         context = event.context
         deliberate = context.user_id is not None or context.parent_id is not None
         origin = None if deliberate else self._fade_origin(entity_id)
-        axes = manual_axes(new_state.attributes, commanded, origin)
+        axes = self._without_ignored_colour(
+            entity_id, new_state, manual_axes(new_state.attributes, commanded, origin)
+        )
         if axes is not Axis.NONE:
             self.note_manual(entity_id, axes)
         elif origin is not None and manual_axes(new_state.attributes, commanded):
             self._book_settle_check(entity_id)
+
+    def _without_ignored_colour(self, entity_id: str, state: State, axes: Axis) -> Axis:
+        """Drop the colour axis when the light is showing its colour from before.
+
+        Some lights take a colour command without changing what they report
+        -- an effect running, a colour temperature they round to the one they
+        already had. Nobody changed anything: the next adaptation is welcome
+        to try again (Adaptive Lighting #1672).
+        """
+        before = self._colour_before.get(entity_id)
+        if before is None:
+            return axes
+        if _reported_colour(state) != before:
+            # It has moved since; from here on it is judged as usual.
+            del self._colour_before[entity_id]
+            return axes
+        return axes & ~Axis.COLOR
 
     def _fade_origin(self, entity_id: str) -> dict[str, Any] | None:
         """Where this light set out from, while it may still be fading there."""
@@ -1721,7 +1758,9 @@ class RoomController:
             state = self.hass.states.get(entity_id)
             if state is None or state.state != STATE_ON:
                 return
-            axes = manual_axes(state.attributes, commanded)
+            axes = self._without_ignored_colour(
+                entity_id, state, manual_axes(state.attributes, commanded)
+            )
             if axes is not Axis.NONE and self.hub.take_over_control:
                 self.note_manual(entity_id, axes)
 
@@ -2121,6 +2160,10 @@ class RoomController:
                     cancel()
                 state = self.hass.states.get(entity_id)
                 lit = state is not None and state.state == STATE_ON
+                if lit and any(key in payload for key in _COLOUR_KEYS):
+                    self._colour_before[entity_id] = _reported_colour(state)
+                elif not lit:
+                    self._colour_before.pop(entity_id, None)
                 self._fading[entity_id] = (
                     until,
                     {
@@ -2149,6 +2192,25 @@ class RoomController:
     def saturated_lights(self) -> dict[str, Saturation]:
         """Lights whose calibration is being clipped, for entity attributes."""
         return dict(self._saturation)
+
+
+_COLOUR_KEYS = (
+    "color_temp_kelvin",
+    "hs_color",
+    "xy_color",
+    "rgb_color",
+    "rgbw_color",
+    "rgbww_color",
+)
+
+
+def _reported_colour(state: State) -> tuple[Any, ...]:
+    """The colour a light says it is showing, brightness aside."""
+    attributes = state.attributes
+    return tuple(
+        attributes.get(key)
+        for key in ("color_mode", "color_temp_kelvin", "xy_color", "hs_color")
+    )
 
 
 def manual_axes(

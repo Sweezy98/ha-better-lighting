@@ -339,3 +339,64 @@ class TestClamp:
         assert clamp(50, 10, 100) == 50
         assert clamp(5, 10, 100) == 10
         assert clamp(150, 10, 100) == 100
+
+
+class TestShiftedDays:
+    """Ported from Adaptive Lighting #1599: a pinned sunset put midnight in the
+    wrong night whenever the derived noon fell either side of 12:00."""
+
+    @pytest.mark.parametrize("day", [dt.date(2026, 4, 17), dt.date(2026, 8, 30)])
+    def test_midnight_falls_in_the_night_it_belongs_to(self, day):
+        london = Location(
+            LocationInfo(
+                name="test",
+                region="test",
+                timezone="UTC",
+                latitude=51.5,
+                longitude=0.0,
+            )
+        )
+        config = AdaptiveConfig(
+            observer=london.observer,
+            timezone=zoneinfo.ZoneInfo("UTC"),
+            max_sunrise_time=dt.time(8, 0),
+            min_sunset_time=dt.time(17, 0),
+            max_sunset_time=dt.time(20, 0),
+        )
+        noon_utc = dt.datetime.combine(day, dt.time(12), tzinfo=dt.UTC)
+        sunset = config.sun.sunset(noon_utc)
+        next_sunrise = config.sun.sunrise(noon_utc + dt.timedelta(days=1))
+        events = dict(config.sun.sun_events(noon_utc))
+
+        assert sunset.timestamp() < events[SunEvent.MIDNIGHT] < next_sunrise.timestamp()
+
+        just_after_sunset = sunset + dt.timedelta(minutes=40)
+        around = config.sun.prev_and_next_events(just_after_sunset)
+        assert [event for event, _ in around] == [SunEvent.SUNSET, SunEvent.MIDNIGHT]
+        assert config.sun.sun_position(just_after_sunset) > -0.5
+
+
+class TestNoRamp:
+    """Ported from Adaptive Lighting #1640: both ramp lengths at zero used to
+    divide by zero on every tick."""
+
+    def test_brightness_steps_at_sunset_and_sunrise(self, place):
+        observer, tz = place
+        config = AdaptiveConfig(
+            observer=observer,
+            timezone=tz,
+            brightness_mode=BrightnessMode.TANH,
+            time_dark=dt.timedelta(0),
+            time_light=dt.timedelta(0),
+            min_brightness_pct=10,
+            max_brightness_pct=90,
+        )
+        day = _day(tz).date()
+        sunset = config.sun.sunset(day)
+        sunrise = config.sun.sunrise(day)
+        minute = dt.timedelta(minutes=1)
+
+        assert config.brightness_pct(sunset - minute, is_night=False) == 90
+        assert config.brightness_pct(sunset + minute, is_night=False) == 10
+        assert config.brightness_pct(sunrise - minute, is_night=False) == 10
+        assert config.brightness_pct(sunrise + minute, is_night=False) == 90
